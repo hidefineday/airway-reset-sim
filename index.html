@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>気道インフラ再定義 シミュレーター</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --danger: #ef4444;
+            --success: #10b981;
+            --bg-color: #f8fafc;
+            --text-main: #1e293b;
+            --board-color: #94a3b8;
+            --base-color: #475569;
+        }
+        body {
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .container {
+            width: 100%;
+            max-width: 900px;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .header h1 {
+            font-size: 1.5rem;
+            color: var(--primary);
+            margin: 0 0 10px 0;
+        }
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #f1f5f9;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 40px;
+        }
+        .toggle-group label {
+            margin-right: 15px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .slider-group {
+            display: flex;
+            flex-direction: column;
+            width: 300px;
+        }
+        .slider-group label {
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+        input[type=range] {
+            width: 100%;
+        }
+        
+        /* シーソーの描画エリア */
+        .stage {
+            position: relative;
+            height: 350px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            padding-bottom: 50px;
+            overflow: hidden;
+        }
+        
+        /* 土台（TSLP） */
+        .foundation-container {
+            position: absolute;
+            bottom: 50px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: transform 0.5s ease;
+        }
+        .pivot {
+            width: 0;
+            height: 0;
+            border-left: 30px solid transparent;
+            border-right: 30px solid transparent;
+            border-bottom: 60px solid var(--base-color);
+        }
+        .base-label {
+            margin-top: 10px;
+            font-weight: bold;
+            color: var(--base-color);
+            background: #e2e8f0;
+            padding: 4px 12px;
+            border-radius: 20px;
+        }
+
+        /* シーソーの板 */
+        .board-wrapper {
+            position: absolute;
+            bottom: 110px;
+            width: 600px;
+            height: 10px;
+            transition: transform 0.5s ease;
+        }
+        .board {
+            width: 100%;
+            height: 100%;
+            background-color: var(--board-color);
+            border-radius: 5px;
+            position: relative;
+        }
+
+        /* 左右の重り（炎症要素） */
+        .node {
+            position: absolute;
+            bottom: 10px;
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-weight: bold;
+            text-align: center;
+            transition: all 0.5s ease;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .node span {
+            font-size: 0.8rem;
+            opacity: 0.9;
+        }
+        #node-t2 {
+            left: 20px;
+            background-color: var(--primary);
+        }
+        #node-nont2 {
+            right: 20px;
+            background-color: #8b5cf6;
+        }
+
+        /* ステータス表示 */
+        .status-box {
+            text-align: center;
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 1.2rem;
+            transition: all 0.3s ease;
+        }
+        .status-warning {
+            background-color: #fef2f2;
+            color: var(--danger);
+            border: 2px solid var(--danger);
+        }
+        .status-stable {
+            background-color: #ecfdf5;
+            color: var(--success);
+            border: 2px solid var(--success);
+        }
+        .status-neutral {
+            background-color: #f1f5f9;
+            color: var(--text-main);
+            border: 2px solid transparent;
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>気道インフラ再定義 シミュレーター</h1>
+        <p>部分最適による「免疫シーソー」と、TSLP阻害による「構造的安定」の比較</p>
+    </div>
+
+    <div class="controls">
+        <div class="toggle-group">
+            <label>
+                <input type="radio" name="strategy" value="partial" checked onchange="updateSimulation()"> 
+                部分最適（抗IL-4/13・下流阻害）
+            </label><br><br>
+            <label>
+                <input type="radio" name="strategy" value="structural" onchange="updateSimulation()"> 
+                構造的安定（抗TSLP・インフラ再定義）
+            </label>
+        </div>
+        <div class="slider-group">
+            <label for="intervention">治療介入強度: <span id="intensity-val">0</span>%</label>
+            <input type="range" id="intervention" min="0" max="100" value="0" oninput="updateSimulation()">
+        </div>
+    </div>
+
+    <div class="stage">
+        <div class="foundation-container" id="foundation">
+            <div class="pivot"></div>
+            <div class="base-label">気道上皮インフラ (TSLP)</div>
+        </div>
+
+        <div class="board-wrapper" id="seesaw-board">
+            <div class="board">
+                <div class="node" id="node-t2">
+                    Type 2
+                    <span>好酸球 / 鼻茸</span>
+                </div>
+                <div class="node" id="node-nont2">
+                    Non-Type 2
+                    <span>Th17 / 好中球</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="status-message" class="status-box status-neutral">
+        治療前の状態（不安定な炎症基盤）
+    </div>
+</div>
+
+<script>
+    function updateSimulation() {
+        const strategy = document.querySelector('input[name="strategy"]:checked').value;
+        const intensity = parseInt(document.getElementById('intervention').value);
+        document.getElementById('intensity-val').innerText = intensity;
+
+        const board = document.getElementById('seesaw-board');
+        const foundation = document.getElementById('foundation');
+        const nodeT2 = document.getElementById('node-t2');
+        const nodeNonT2 = document.getElementById('node-nont2');
+        const statusMsg = document.getElementById('status-message');
+
+        if (strategy === 'partial') {
+            // 部分最適モード（シーソー現象）
+            const angle = (intensity / 100) * 25; // 最大25度傾く
+            board.style.transform = `rotate(${angle}deg)`;
+            foundation.style.transform = `translateY(0px)`;
+
+            // T2は縮小・鎮静化
+            const t2Scale = 1 - (intensity / 100) * 0.5;
+            nodeT2.style.transform = `scale(${t2Scale})`;
+            nodeT2.style.backgroundColor = intensity > 50 ? '#94a3b8' : 'var(--primary)';
+
+            // Non-T2は拡大・暴走化（Dupi side.pdfのロジック）
+            const nonT2Scale = 1 + (intensity / 100) * 0.4;
+            nodeNonT2.style.transform = `scale(${nonT2Scale})`;
+            
+            if (intensity > 60) {
+                nodeNonT2.style.backgroundColor = 'var(--danger)';
+                statusMsg.className = 'status-box status-warning';
+                statusMsg.innerHTML = '⚠️ Th17暴走リスク！免疫の不均衡による新たな炎症（乾癬等）の誘発';
+            } else if (intensity > 0) {
+                nodeNonT2.style.backgroundColor = '#8b5cf6';
+                statusMsg.className = 'status-box status-neutral';
+                statusMsg.innerHTML = 'Type 2炎症は抑えられているが、天秤が傾き始めている...';
+            } else {
+                nodeNonT2.style.backgroundColor = '#8b5cf6';
+                statusMsg.className = 'status-box status-neutral';
+                statusMsg.innerHTML = '治療前の状態';
+            }
+
+        } else {
+            // 構造的安定モード（TSLP基盤リセット）
+            board.style.transform = `rotate(0deg)`; // 傾かない
+            
+            // 土台ごと下がる（インフラの安定化）
+            const dropY = (intensity / 100) * 60;
+            board.style.transform = `translateY(${dropY}px)`;
+            foundation.style.transform = `translateY(${dropY}px)`;
+
+            // 両方の炎症が等しく鎮静化（田中論文ロジック）
+            const scale = 1 - (intensity / 100) * 0.6;
+            nodeT2.style.transform = `scale(${scale})`;
+            nodeNonT2.style.transform = `scale(${scale})`;
+
+            if (intensity > 80) {
+                nodeT2.style.backgroundColor = 'var(--success)';
+                nodeNonT2.style.backgroundColor = 'var(--success)';
+                statusMsg.className = 'status-box status-stable';
+                statusMsg.innerHTML = '✨ 全域の環境再定義完了【判定基準：High Th2は3ヶ月 / Low Th2は6ヶ月】';
+            } else if (intensity > 0) {
+                nodeT2.style.backgroundColor = '#34d399';
+                nodeNonT2.style.backgroundColor = '#34d399';
+                statusMsg.className = 'status-box status-neutral';
+                statusMsg.innerHTML = '気道インフラ全体の再構築（リモデリング改善）が進行中...';
+            } else {
+                nodeT2.style.backgroundColor = 'var(--primary)';
+                nodeNonT2.style.backgroundColor = '#8b5cf6';
+                statusMsg.className = 'status-box status-neutral';
+                statusMsg.innerHTML = '治療前の状態';
+            }
+        }
+    }
+</script>
+
+</body>
+</html>
